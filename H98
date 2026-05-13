@@ -1,0 +1,244 @@
+-- 客户端脚本检测器（防遮挡优化版）
+local clientLocations = {
+    game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui"),
+    game:GetService("Players").LocalPlayer:WaitForChild("PlayerScripts"),
+    game:GetService("Players").LocalPlayer:WaitForChild("Backpack"),
+    game:GetService("Players").LocalPlayer.Character,
+    game:GetService("StarterPlayer"):FindFirstChild("StarterPlayerScripts"),
+    game:GetService("StarterPlayer"):FindFirstChild("StarterCharacterScripts")
+}
+
+local suspiciousKeywords = {"anti", "fly", "noclip", "speed", "tp", "hack", "exploit", "cheat", "inject", "fling"}
+
+local function isSuspicious(name)
+    local lower = name:lower()
+    for _, kw in ipairs(suspiciousKeywords) do
+        if lower:find(kw) then
+            return true
+        end
+    end
+    return false
+end
+
+local suspiciousScripts = {}
+
+local function scan()
+    suspiciousScripts = {}
+    for _, parent in ipairs(clientLocations) do
+        if not parent then continue end
+        for _, obj in ipairs(parent:GetDescendants()) do
+            if (obj:IsA("Script") or obj:IsA("LocalScript") or obj:IsA("ModuleScript")) and isSuspicious(obj.Name) then
+                table.insert(suspiciousScripts, obj)
+            end
+        end
+    end
+    print("========== 扫描结果 ==========")
+    if #suspiciousScripts > 0 then
+        for i, obj in ipairs(suspiciousScripts) do
+            print(i .. ". " .. obj:GetFullName() .. " - 发现可疑脚本，似乎是反作弊脚本")
+        end
+        print("共发现 " .. #suspiciousScripts .. " 个可疑脚本")
+    else
+        print("未发现可疑脚本")
+    end
+    print("==============================")
+end
+
+-- ========== GUI ==========
+local gui = Instance.new("ScreenGui")
+gui.Name = "AntiCheatScannerGUI"
+gui.ResetOnSpawn = false
+gui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+
+local main = Instance.new("Frame")
+main.Size = UDim2.new(0, 400, 0, 400)  -- 高度增加至 400
+main.Position = UDim2.new(0.5, -200, 0.5, -200)
+main.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+main.BackgroundTransparency = 0.1
+main.BorderColor3 = Color3.fromRGB(100, 80, 200)
+main.BorderSizePixel = 2
+main.ClipsDescendants = true
+main.Parent = gui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 8)
+corner.Parent = main
+
+-- 标题栏
+local titleBar = Instance.new("Frame")
+titleBar.Size = UDim2.new(1, 0, 0, 35)
+titleBar.BackgroundColor3 = Color3.fromRGB(50, 40, 80)
+titleBar.BackgroundTransparency = 0.3
+titleBar.Parent = main
+
+local titleText = Instance.new("TextLabel")
+titleText.Size = UDim2.new(1, -50, 1, 0)
+titleText.Position = UDim2.new(0, 10, 0, 0)
+titleText.Text = "反作弊脚本扫描器(文字被遮住了可以去控制台看一下扫描结果按F9)"
+titleText.TextColor3 = Color3.new(1, 1, 1)
+titleText.Font = Enum.Font.GothamBold
+titleText.TextSize = 14
+titleText.TextXAlignment = Enum.TextXAlignment.Left
+titleText.BackgroundTransparency = 1
+titleText.Parent = titleBar
+
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.new(0, 30, 1, 0)
+closeBtn.Position = UDim2.new(1, -30, 0, 0)
+closeBtn.Text = "×"
+closeBtn.TextSize = 20
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.BackgroundColor3 = Color3.fromRGB(200, 60, 60)
+closeBtn.TextColor3 = Color3.new(1, 1, 1)
+closeBtn.Parent = titleBar
+closeBtn.MouseButton1Click:Connect(function() gui:Destroy() end)
+
+-- 滚动列表 (高度增加，避开按钮区域)
+local listFrame = Instance.new("ScrollingFrame")
+listFrame.Size = UDim2.new(1, -10, 0, 240)   -- 固定高度 240，给按钮留出空间
+listFrame.Position = UDim2.new(0, 5, 0, 40)
+listFrame.BackgroundTransparency = 1
+listFrame.ScrollBarThickness = 6
+listFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+listFrame.Parent = main
+
+local layout = Instance.new("UIListLayout")
+layout.Padding = UDim.new(0, 4)
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.Parent = listFrame
+
+local function refreshList()
+    for _, child in ipairs(listFrame:GetChildren()) do
+        if child:IsA("Frame") then child:Destroy() end
+    end
+    for _, obj in ipairs(suspiciousScripts) do
+        if not obj or not obj.Parent then continue end
+        local entry = Instance.new("Frame")
+        entry.Size = UDim2.new(1, -5, 0, 30)
+        entry.BackgroundColor3 = Color3.fromRGB(50, 50, 60)
+        entry.BackgroundTransparency = 0.2
+        entry.BorderSizePixel = 0
+        entry.Parent = listFrame
+        local entryCorner = Instance.new("UICorner")
+        entryCorner.CornerRadius = UDim.new(0, 4)
+        entryCorner.Parent = entry
+
+        local pathLabel = Instance.new("TextLabel")
+        pathLabel.Size = UDim2.new(1, -30, 1, 0)
+        pathLabel.Position = UDim2.new(0, 5, 0, 0)
+        pathLabel.Text = obj:GetFullName()
+        pathLabel.TextColor3 = Color3.fromRGB(255, 200, 100)
+        pathLabel.Font = Enum.Font.Gotham
+        pathLabel.TextSize = 11
+        pathLabel.TextXAlignment = Enum.TextXAlignment.Left
+        pathLabel.TextTruncate = Enum.TextTruncate.AtEnd
+        pathLabel.BackgroundTransparency = 1
+        pathLabel.Parent = entry
+
+        local delBtn = Instance.new("TextButton")
+        delBtn.Size = UDim2.new(0, 20, 0, 20)
+        delBtn.Position = UDim2.new(1, -25, 0.5, -10)
+        delBtn.Text = "×"
+        delBtn.TextSize = 14
+        delBtn.Font = Enum.Font.GothamBold
+        delBtn.BackgroundColor3 = Color3.fromRGB(200, 60, 60)
+        delBtn.TextColor3 = Color3.new(1, 1, 1)
+        delBtn.BorderSizePixel = 0
+        delBtn.Parent = entry
+
+        local targetObj = obj
+        delBtn.MouseButton1Click:Connect(function()
+            local path = targetObj:GetFullName()
+            pcall(function() targetObj:Destroy() end)
+            for i, v in ipairs(suspiciousScripts) do
+                if v == targetObj then table.remove(suspiciousScripts, i) break end
+            end
+            print("[删除] " .. path)
+            refreshList()
+        end)
+    end
+    listFrame.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 10)
+end
+
+-- 按钮区域（固定在底部，不占用列表空间）
+local btnContainer = Instance.new("Frame")
+btnContainer.Size = UDim2.new(1, -10, 0, 100)
+btnContainer.Position = UDim2.new(0, 5, 0.75, 0)   -- 向下移，为列表留出更多空间
+btnContainer.BackgroundTransparency = 1
+btnContainer.Parent = main
+
+-- 扫描按钮
+local scanBtn = Instance.new("TextButton")
+scanBtn.Size = UDim2.new(0.45, 0, 0, 35)
+scanBtn.Position = UDim2.new(0.05, 0, 0, 5)
+scanBtn.Text = "🔍 扫描"
+scanBtn.Font = Enum.Font.GothamBold
+scanBtn.TextSize = 13
+scanBtn.BackgroundColor3 = Color3.fromRGB(60, 140, 60)
+scanBtn.TextColor3 = Color3.new(1, 1, 1)
+scanBtn.BorderSizePixel = 0
+scanBtn.Parent = btnContainer
+scanBtn.MouseButton1Click:Connect(function()
+    scan()
+    refreshList()
+end)
+
+-- 重新扫描按钮
+local rescanBtn = Instance.new("TextButton")
+rescanBtn.Size = UDim2.new(0.45, 0, 0, 35)
+rescanBtn.Position = UDim2.new(0.5, 0, 0, 5)
+rescanBtn.Text = "🔄 重新扫描"
+rescanBtn.Font = Enum.Font.GothamBold
+rescanBtn.TextSize = 13
+rescanBtn.BackgroundColor3 = Color3.fromRGB(70, 130, 200)
+rescanBtn.TextColor3 = Color3.new(1, 1, 1)
+rescanBtn.BorderSizePixel = 0
+rescanBtn.Parent = btnContainer
+rescanBtn.MouseButton1Click:Connect(function()
+    scan()
+    refreshList()
+end)
+
+-- 一键清除按钮
+local clearAllBtn = Instance.new("TextButton")
+clearAllBtn.Size = UDim2.new(0.9, 0, 0, 35)
+clearAllBtn.Position = UDim2.new(0.05, 0, 0.45, 0)
+clearAllBtn.Text = "🗑️ 一键清除脚本"
+clearAllBtn.Font = Enum.Font.GothamBold
+clearAllBtn.TextSize = 13
+clearAllBtn.BackgroundColor3 = Color3.fromRGB(200, 60, 60)
+clearAllBtn.TextColor3 = Color3.new(1, 1, 1)
+clearAllBtn.BorderSizePixel = 0
+clearAllBtn.Parent = btnContainer
+clearAllBtn.MouseButton1Click:Connect(function()
+    local count = #suspiciousScripts
+    for _, obj in ipairs(suspiciousScripts) do
+        pcall(function() obj:Destroy() end)
+    end
+    suspiciousScripts = {}
+    refreshList()
+    print("[一键清除] 已尝试删除 " .. count .. " 个可疑脚本")
+end)
+
+-- 拖动窗口
+local dragging = false
+local dragStart, frameStart
+titleBar.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStart = input.Position
+        frameStart = main.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then dragging = false end
+        end)
+    end
+end)
+game:GetService("UserInputService").InputChanged:Connect(function(input)
+    if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+        local delta = input.Position - dragStart
+        main.Position = UDim2.new(frameStart.X.Scale, frameStart.X.Offset + delta.X,
+                                   frameStart.Y.Scale, frameStart.Y.Offset + delta.Y)
+    end
+end)
+
+print("扫描器已就绪，请点击扫描按钮。")
